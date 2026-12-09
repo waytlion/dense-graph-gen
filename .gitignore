@@ -3,6 +3,7 @@ data/
 *.pt
 *.pkl
 plots/generated_dense
+logs/
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]

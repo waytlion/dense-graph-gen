@@ -28,6 +28,7 @@ for ckpt in $CKPT_DIR/epoch=*.ckpt; do
   echo "=== $EXP epoch $ep ($(date))"
   python main.py +experiment=$EXP "general.test_only='$ckpt'" \
     general.final_model_samples_to_generate=40 general.final_model_samples_to_save=0 \
+    general.final_model_chains_to_save=0 \
     hydra.run.dir=$OUT/epoch$ep
 done
 echo "done $(date)"
