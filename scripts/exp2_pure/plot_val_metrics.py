@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exp 2 (collab_pure): DeFoG vs DiPhon validation curves. Output: plots/exp2_pure_collab/val_metrics/defog_vs_diphon.png"""
+"""Exp 2 (collab_pure): DeFoG vs DiPhon validation curves. Output: plots/exp2_pure/val_metrics/defog_vs_diphon.png"""
 import ast, glob, re
 import matplotlib.pyplot as plt, pandas as pd
 
@@ -30,6 +30,6 @@ for ax, m in zip(axes, METRICS):
     ax.set(title=f"{m} MMD", xlabel="epoch", yscale="log"); ax.grid(alpha=.4)
 axes[0].legend()
 fig.suptitle("Exp 2: COLLAB (N≤200), DeFoG vs DiPhon, val MMD (64 samples)")
-OUT = "plots/exp2_pure_collab/val_metrics/defog_vs_diphon.png"
+OUT = "plots/exp2_pure/val_metrics/defog_vs_diphon.png"
 plt.tight_layout(); plt.savefig(OUT, dpi=200)
 print(f"saved {OUT}")

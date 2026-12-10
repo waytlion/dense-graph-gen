@@ -8,12 +8,12 @@ Every session reads this first (see AGENTS.md → Multi-session coordination) an
 - **Hypothesis 1 (current phase):** state-of-the-art graph generators (DeFoG, DiPhon) perform worse on **dense, low-rank-width** graphs (cograph **joins**) than on **sparse** graphs built from the same building blocks (cograph **unions**).
 - **Hypothesis 2 (later):** a model that generates a decomposition tree first, then the graph (TD-GEN-style), does better.
 - Open: is rank-width the right notion of "simple structure"? (confirm with PI)
-- Exp 1 = cographs dense vs sparse (DeFoG + DiPhon, 4 base datasets × 2). Exp 2 = collab_pure (plain COLLAB, N≤200).
+- Exp 1 = cographs dense vs sparse (DeFoG + DiPhon, 4 base datasets × 2). Exp 2 = pure unpaired datasets (`collab_pure` N≤200 + `qm9_pure`/`zinc_pure`/`proteins_pure` using Exp 1 node bounds, ≤10k graphs).
 
 ## 2. Next steps (in order)
 1. **Commit pending work** (uncommitted since 11-25, see §7), push, `git pull && git submodule update` on cluster **before** pending jobs start.
 2. **Check cluster jobs** (unverified since 11-25; alpha + romeo logins timed out on 12-09): DiPhon proteins_dense / collab_sparse / collab_dense resumes (2398589–91, likely need more 2-day rounds); evals 2398587 (DeFoG collab_dense), 2398588 (DiPhon QM9/ZINC dense).
-3. **Fair real-data floor:** per dataset, MMD of 40 (DeFoG) / 64 (DiPhon) random *train* graphs vs test set → report ratio = model MMD / floor. Sparse floor also serves dense `dejoin_*`. Needed to compare across datasets (raw MMDs are not comparable).
+3. **Fair real-data floor:** per dataset, MMD of 40 (DeFoG) / 64 (DiPhon) random *train* graphs vs test set → report ratio = model MMD / floor. Sparse floor also serves dense `dejoin_*`. Needed to compare across datasets (raw MMDs are not comparable). **Script ready, not run:** `scripts/exp1_cograph/compute_floor.py` (5 seeds) → `plots/exp1_cograph/val_metrics/floor.csv`; `plot_val_metrics.py` draws floor band + summary bars as MMD/floor. COLLAB sparse data only on cluster.
 4. Sync DiPhon dejoin evals + finished trainings → DiPhon parts plot (extend `scripts/exp1_cograph/plot_val_metrics.py --model diphon`, loader for `curve_eval/<run>/epoch<N>.json`).
 5. Final tests with more samples (Exp 2: DeFoG `test_only` ~200 samples; DiPhon `gen --num-samples`).
 6. Sanity-check PROTEINS dense `dejoin_orbit` ≈ 1.0 (look at de-joined generated graphs: parts too dense?).
@@ -46,7 +46,7 @@ Every session reads this first (see AGENTS.md → Multi-session coordination) an
 - DeFoG samples with 1000 steps (yaml `sample_steps: 500` unused).
 
 ## 6. Reference: how things work
-- **Data pipeline:** `data/<name>/{train,val,test}.pt` (on horse) is the source. DeFoG caches in `external/DeFoG/data/<name>/processed/` (symlink → `defog_data`), rebuilt via `source_fingerprint.txt`. DiPhon reads `data/<name>.pkl` (`scripts/export_cographs_for_diphon.py`; collab_pure: `scripts/prepare_collab_pure.py`). Caches don't notice metric-code changes → delete DiPhon `ref_metrics` by hand.
+- **Data pipeline:** `data/<name>/{train,val,test}.pt` (on horse) is the source. DeFoG caches in `external/DeFoG/data/<name>/processed/` (symlink → `defog_data`), rebuilt via `source_fingerprint.txt`. DiPhon reads `data/<name>.pkl` (`scripts/export_cographs_for_diphon.py`; Exp 2 pure: `scripts/exp2_pure/prepare_pure_datasets.py`). Caches don't notice metric-code changes → delete DiPhon `ref_metrics` by hand.
 - **Graph sizes:** cograph N = N_A + N_B. PROTEINS dense 61–93 (density 0.56), COLLAB dense 101–172 (density 0.69, ~5,800 edges). DiPhon pads to `max_node_num` (100 / 180).
 - **Speed (measured):** DeFoG COLLAB dense 7.5 min/epoch train + ~38 min per validation (log prints epoch secs). DiPhon 16.5 min/epoch (PROTEINS dense), 20 min/epoch (COLLAB dense), excl. validation → ~3–5× slower; padding explains ≤1.3×, rest is DiPhon's step (not profiled). Total training work is comparable to the authors' Planar/SBM (DeFoG) and tree-graphon (DiPhon) runs.
 - **Eval speed:** DeFoG `test_only` draws `final_model_chains_to_save` (20) chain gifs → ~2h per dense ckpt; eval script now sets 0. Metric compute is cheap (~10–20 min at 1250 refs, timed on login node); the observed 2.5h metric phase was likely CPU contention (4 jobs on one node), unverified.
@@ -56,12 +56,13 @@ Every session reads this first (see AGENTS.md → Multi-session coordination) an
 - **GPU memory (same graph transformer, fp32):** ≈ L·B·n²·c·4 bytes + 2–4 GB (L=10, c≈2,300). n=200, B=4 → ~17–19 GB.
 - **Cluster:** alpha login down → `ssh tibo990i@login2.romeo.hpc.tu-dresden.de` (no GPU, same filesystems, `squeue` for alpha hangs). Python on a login node needs `LD_LIBRARY_PATH=$WS/defog/lib:$LD_LIBRARY_PATH` and `LD_PRELOAD=/usr/lib64/libgomp.so.1` (graph-tool GOMP clash). Big jobs: `srun --account=p_scads_graphgen3d --partition=romeo --mem=64G ...`. Alpha RAM ≤120G per GPU.
 - **Paths:** env `$WS/defog`; DeFoG outputs `$WS/defog_outputs/` (incl. `curve_eval/`); DiPhon ckpts/wandb `$WS/diphon_outputs/` (symlinked); logs `$WS/logs/`; `WS=/data/horse/ws/tibo990i-defog_env`.
-- **Local plots:** `plots/exp1_cograph/val_metrics/<model>/` (`scripts/exp1_cograph/plot_val_metrics.py`; dense = re-eval `dejoin_*` vs sparse CSV), `plots/exp2_pure_collab/val_metrics/` (`scripts/exp2_pure_collab/plot_val_metrics.py`). Sync re-evals: `rsync -a --include='*/' --include='test_epoch0_res_0_general.txt' --exclude='*' alpha:$WS/defog_outputs/curve_eval/ external/DeFoG/outputs/curve_eval/`.
+- **Local plots:** `plots/exp1_cograph/val_metrics/<model>/` (`scripts/exp1_cograph/plot_val_metrics.py`; dense = re-eval `dejoin_*` vs sparse CSV), `plots/exp2_pure/val_metrics/` (`scripts/exp2_pure/plot_val_metrics.py`). Sync re-evals: `rsync -a --include='*/' --include='test_epoch0_res_0_general.txt' --exclude='*' alpha:$WS/defog_outputs/curve_eval/ external/DeFoG/outputs/curve_eval/`.
 
 ## 7. Uncommitted as of 12-09 (commit before next cluster job starts)
 - `external/DeFoG/src/analysis/spectre_utils.py`, `external/diphon/src/metrics/val.py`: dense = validity + dejoin only; DeFoG ratio keys only for computed metrics.
 - `scripts/exp1_cograph/eval_defog_curve.sh`: `general.final_model_chains_to_save=0`.
-- `scripts/exp1_cograph/plot_val_metrics.py`, `scripts/exp2_pure_collab/`, `plots/exp*`, deleted `plots/comparison/*` + `scripts/plot_dense_vs_sparse.py` (moved by user), `.gitignore`, this file.
+- Timing callback (`TimingCallback`, new trainings only): per-epoch `train_s`/`val_s`/cumulative → `timings.csv` + W&B `time/*`. DeFoG: `src/timing_callback.py`, csv in hydra run dir. DiPhon: `src/train/timing_callback.py`, csv in `checkpoints/<run>/`. Both `main.py` wire it in.
+- `scripts/exp1_cograph/plot_val_metrics.py`, `scripts/exp2_pure/` (renamed from `exp2_pure_collab`, added `prepare_pure_datasets.py`), `plots/exp*`, DeFoG + DiPhon configs & `main.py` registration for `qm9_pure`/`zinc_pure`/`proteins_pure`, deleted `plots/comparison/*` + `scripts/plot_dense_vs_sparse.py` (moved by user), `.gitignore`, this file.
 
 ## 8. Housekeeping
 - Optional: SSH push URL for main repo + `external/diphon` (`git remote set-url --push origin git@github.com:waytlion/<repo>.git`).

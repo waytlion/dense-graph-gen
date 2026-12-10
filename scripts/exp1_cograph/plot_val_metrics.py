@@ -26,6 +26,8 @@ DATASETS = {
 DEFOG_PATTERN = "external/DeFoG/outputs/2026-10-26/*-{run}-{run}/val_metrics_history.csv"
 # dense runs: per-checkpoint re-eval with dejoin metrics (scripts/exp1_cograph/eval_defog_curve.sh)
 DEFOG_EVAL = "external/DeFoG/outputs/curve_eval/{run}/epoch*/test_epoch0_res_0_general.txt"
+FLOOR_CSV = "plots/exp1_cograph/val_metrics/floor.csv"  # scripts/exp1_cograph/compute_floor.py
+FLOOR_K = {"DeFoG": 40, "DiPhon": 64}  # floor sample count = model's val/eval sample count
 MMDS = [("degree", "Degree"), ("clustering", "Clustering Coefficient"), ("orbit", "Orbit (Graphlet)"), ("spectre", "Spectral Eigenvalue")]
 
 plt.rcParams.update({
@@ -98,7 +100,16 @@ def plot_pair(ax, df_dense, df_sparse, dense_col, sparse_col, scale=1.0, log=Fal
     ax.legend(frameon=True)
 
 
-def plot_dataset_curves(name, df_dense, df_sparse, model, out_dir):
+def load_floor(model):
+    """{dataset: DataFrame(mean, std) indexed by metric} for this model's sample count, or {}."""
+    if not os.path.exists(FLOOR_CSV):
+        return {}
+    df = pd.read_csv(FLOOR_CSV)
+    df = df[df["k"] == FLOOR_K[model]].drop(columns=["k", "seed"])
+    return {d: g.drop(columns="dataset").agg(["mean", "std"]).T for d, g in df.groupby("dataset")}
+
+
+def plot_dataset_curves(name, df_dense, df_sparse, model, out_dir, floor=None):
     """Plot 6-panel comparison for a single dataset."""
     fig, axes = plt.subplots(2, 3, figsize=(18, 10))
     fig.suptitle(f"{model} — {name}: Dense (Join) vs. Sparse (Union) Training Curves",
@@ -124,6 +135,11 @@ def plot_dataset_curves(name, df_dense, df_sparse, model, out_dir):
     for ax, (col, title) in zip([axes[0, 2], axes[1, 0], axes[1, 1], axes[1, 2]], MMDS):
         plot_pair(ax, df_dense, df_sparse, f"dejoin_{col}", col, log=True)
         ax.set(ylabel="MMD (log scale)", title=f"Parts: {title} MMD (lower is better)")
+        if floor is not None and col in floor.index:
+            mu, sd = floor.loc[col, "mean"], floor.loc[col, "std"]
+            ax.axhline(mu, color="grey", ls=":", label=f"train vs test, k={FLOOR_K[model]} (floor)")
+            ax.axhspan(max(mu - sd, 1e-12), mu + sd, color="grey", alpha=0.15)
+            ax.legend(frameon=True)
     for ax in axes[1]:
         ax.set_xlabel("Epoch")
 
@@ -134,17 +150,18 @@ def plot_dataset_curves(name, df_dense, df_sparse, model, out_dir):
     print(f"Saved: {out_file}")
 
 
-def plot_cross_dataset_summary(summary_records, model, out_dir):
-    """Plot cross-dataset comparison bar charts at latest epoch."""
+def plot_cross_dataset_summary(summary_records, model, out_dir, ratio=False):
+    """Plot cross-dataset comparison bar charts at latest epoch (MMD / floor if ratio)."""
     if not summary_records:
         return
     df = pd.DataFrame(summary_records)
 
+    unit = f"MMD / floor (k={FLOOR_K[model]})" if ratio else "MMD"
     metrics_to_plot = [
         ("validity", "Join / Union Validity (%)", False),
-        ("orbit", "Parts: Orbit MMD (log scale)", True),
-        ("degree", "Parts: Degree MMD (log scale)", True),
-        ("clustering", "Parts: Clustering MMD (log scale)", True),
+        ("orbit", f"Parts: Orbit {unit} (log scale)", True),
+        ("degree", f"Parts: Degree {unit} (log scale)", True),
+        ("clustering", f"Parts: Clustering {unit} (log scale)", True),
     ]
 
     fig, axes = plt.subplots(2, 2, figsize=(14, 10))
@@ -163,6 +180,8 @@ def plot_cross_dataset_summary(summary_records, model, out_dir):
                label="Sparse (Union)", color=SPARSE_COLOR)
         if is_log:
             ax.set_yscale("log")
+            if ratio:
+                ax.axhline(1.0, color="grey", ls=":", label="floor")
         else:
             ax.set_ylim(0, 105)
         ax.set_xticks(list(x))
@@ -202,18 +221,26 @@ def main():
     load = load_defog if args.model == "defog" else (lambda run: load_diphon(run, args.log_dir))
     model = "DeFoG" if args.model == "defog" else "DiPhon"
 
+    floors = load_floor(model)
     summary_records = []
     for name, (dense_run, sparse_run) in DATASETS.items():
+        floor = floors.get(name)
         df_dense, df_sparse = load(dense_run), load(sparse_run)
         if df_dense is None or df_sparse is None:
             print(f"Skipping {name}: missing results.")
             continue
 
         print(f"Plotting curves for {name} (Dense: {len(df_dense)} pts, Sparse: {len(df_sparse)} pts)...")
-        plot_dataset_curves(name, df_dense, df_sparse, model, out_dir)
+        plot_dataset_curves(name, df_dense, df_sparse, model, out_dir, floor)
         summary_records += [summary_row(name, "Dense", df_dense), summary_row(name, "Sparse", df_sparse)]
 
-    plot_cross_dataset_summary(summary_records, model, out_dir)
+    # bars as MMD / floor only if every plotted dataset has a floor (else units would mix)
+    ratio = bool(summary_records) and all(r["dataset"] in floors for r in summary_records)
+    if ratio:
+        for r in summary_records:
+            for k in ("degree", "clustering", "orbit", "spectre"):
+                r[k] /= floors[r["dataset"]].loc[k, "mean"]
+    plot_cross_dataset_summary(summary_records, model, out_dir, ratio)
 
 
 if __name__ == "__main__":

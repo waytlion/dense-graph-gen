@@ -73,6 +73,14 @@ We study **graph generation** (learning a distribution p(G) over graphs from sam
 - Never commit `data/`, `outputs/`, `wandb/`, checkpoints (`*.ckpt`) or build artefacts (e.g. the compiled `orca` binary).
 - Fix random seeds; datasets must be reproducible from a seed and a config.
 
+## Script & Folder Map
+**Rule:** Check this map and generalize an existing script before creating a new one; update it whenever a script is added, renamed, or deleted.
+- `data_gen/data_gen.py`: Base-graph loader/filter/WL-dedup (QM9/ZINC/PROTEINS/COLLAB), 80/10/10 split, and Exp 1 cograph join/union `.pt` generation.
+- `analysis/validate_dejoin.py`: Stress-tests `dejoin_partition` recovery under dropped join edges.
+- `scripts/` (shared): `export_cographs_for_diphon.py` (`.pt` → `.pkl`), `run_diphon_cluster.sh` (DiPhon SLURM train), `eval_defog_checkpoints.sh` (DeFoG SLURM eval), `plot_base_graphs.py`, `plot_generated_cographs.py`, `plot_samples.py` (legacy).
+- `scripts/exp1_cograph/`: `compute_floor.py` (train-vs-test MMD floor), `eval_defog_curve.sh`, `eval_diphon_curve.sh`, `plot_val_metrics.py`.
+- `scripts/exp2_pure/`: `prepare_pure_datasets.py` (all 4 pure `.pt`/`.pkl` datasets), `plot_val_metrics.py`.
+
 ## Multi-session coordination
 Several agent sessions may work on this repo in parallel and cannot see each other's conversations.
 - **Read `STATUS.md` first.** It is the shared log of decisions, run states and open to-dos.
