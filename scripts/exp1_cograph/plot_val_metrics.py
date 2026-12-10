@@ -26,7 +26,7 @@ DATASETS = {
 DEFOG_PATTERN = "external/DeFoG/outputs/2026-10-26/*-{run}-{run}/val_metrics_history.csv"
 # dense runs: per-checkpoint re-eval with dejoin metrics (scripts/exp1_cograph/eval_defog_curve.sh)
 DEFOG_EVAL = "external/DeFoG/outputs/curve_eval/{run}/epoch*/test_epoch0_res_0_general.txt"
-FLOOR_CSV = "plots/exp1_cograph/val_metrics/floor.csv"  # scripts/exp1_cograph/compute_floor.py
+FLOOR_GLOB = "plots/exp1_cograph/val_metrics/floor*.csv"  # scripts/compute_floor.py
 FLOOR_K = {"DeFoG": 40, "DiPhon": 64}  # floor sample count = model's val/eval sample count
 MMDS = [("degree", "Degree"), ("clustering", "Clustering Coefficient"), ("orbit", "Orbit (Graphlet)"), ("spectre", "Spectral Eigenvalue")]
 
@@ -102,9 +102,11 @@ def plot_pair(ax, df_dense, df_sparse, dense_col, sparse_col, scale=1.0, log=Fal
 
 def load_floor(model):
     """{dataset: DataFrame(mean, std) indexed by metric} for this model's sample count, or {}."""
-    if not os.path.exists(FLOOR_CSV):
+    paths = sorted(glob.glob(FLOOR_GLOB))
+    if not paths:
         return {}
-    df = pd.read_csv(FLOOR_CSV)
+    df = pd.concat([pd.read_csv(p) for p in paths], ignore_index=True)
+    df = df.drop_duplicates(subset=["dataset", "k", "seed"], keep="last")
     df = df[df["k"] == FLOOR_K[model]].drop(columns=["k", "seed"])
     return {d: g.drop(columns="dataset").agg(["mean", "std"]).T for d, g in df.groupby("dataset")}
 

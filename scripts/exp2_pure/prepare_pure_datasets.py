@@ -26,6 +26,9 @@ from data_gen.data_gen import DATASET_DEFAULTS, load_and_filter_base_graphs, spl
 
 DATA_DIR = REPO_ROOT / "data"
 
+# 5 disjoint quantile bins of COLLAB (N <= 200, 4,715 graphs total; keeps all graphs).
+COLLAB_BINS = [(32, 38), (39, 46), (47, 57), (58, 82), (83, 197)]
+
 
 def save_splits(out_name: str, splits: dict):
     out_dir = DATA_DIR / out_name
@@ -41,12 +44,7 @@ def save_splits(out_name: str, splits: dict):
     print(f"Saved {out_dir}/*.pt and {out_pkl} ({counts})")
 
 
-def prepare_collab_raw(seed: int, max_nodes: int = 200, suffix: str = "pure"):
-    """Exact legacy collab_pure loader (preserves trained collab_pure splits)."""
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-
+def _load_collab_raw_graphs(max_nodes: int = 200):
     raw_dataset = TUDataset(root=str(DATA_DIR / "collab"), name="COLLAB")
     graphs = []
     for data in raw_dataset:
@@ -56,7 +54,13 @@ def prepare_collab_raw(seed: int, max_nodes: int = 200, suffix: str = "pure"):
         G_clean.add_edges_from(G.edges())
         if 0 < G_clean.number_of_nodes() <= max_nodes:
             graphs.append(G_clean)
+    return graphs
 
+
+def _split_and_save_raw(out_name: str, graphs: list, seed: int):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
     idx = list(range(len(graphs)))
     random.shuffle(idx)
     n_train, n_val = int(len(graphs) * 0.8), int(len(graphs) * 0.1)
@@ -65,7 +69,21 @@ def prepare_collab_raw(seed: int, max_nodes: int = 200, suffix: str = "pure"):
         "val": [graphs[i] for i in idx[n_train : n_train + n_val]],
         "test": [graphs[i] for i in idx[n_train + n_val :]],
     }
-    save_splits(f"collab_{suffix}", splits)
+    save_splits(out_name, splits)
+
+
+def prepare_collab_raw(seed: int, max_nodes: int = 200, suffix: str = "pure"):
+    """Exact legacy collab_pure loader (preserves trained collab_pure splits)."""
+    graphs = _load_collab_raw_graphs(max_nodes=max_nodes)
+    _split_and_save_raw(f"collab_{suffix}", graphs, seed=seed)
+
+
+def prepare_collab_bins(seed: int, bins=COLLAB_BINS, suffix: str = "pure"):
+    """Split raw COLLAB (N <= 200) into disjoint hard-bounded node-count bins."""
+    graphs = _load_collab_raw_graphs(max_nodes=max(hi for _, hi in bins))
+    for lo, hi in bins:
+        subset = [g for g in graphs if lo <= g.number_of_nodes() <= hi]
+        _split_and_save_raw(f"collab_n{lo}_{hi}_{suffix}", subset, seed=seed)
 
 
 def prepare_pure(name: str, max_graphs: int, seed: int, min_nodes=None, max_nodes=None, suffix="pure"):
@@ -94,7 +112,8 @@ def prepare_pure(name: str, max_graphs: int, seed: int, min_nodes=None, max_node
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--datasets", nargs="+", default=["qm9", "zinc", "proteins"], choices=list(DATASET_DEFAULTS))
+    p.add_argument("--datasets", nargs="*", default=["qm9", "zinc", "proteins"], choices=list(DATASET_DEFAULTS))
+    p.add_argument("--collab-bins", action="store_true", help="Also export the 5 disjoint COLLAB node-count bins")
     p.add_argument("--max-graphs", type=int, default=10000)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--min-nodes", type=int, default=None, help="Override DATASET_DEFAULTS min_nodes")
@@ -104,6 +123,8 @@ def main():
 
     for name in args.datasets:
         prepare_pure(name, args.max_graphs, args.seed, args.min_nodes, args.max_nodes, args.suffix)
+    if args.collab_bins:
+        prepare_collab_bins(seed=args.seed, suffix=args.suffix)
 
 
 if __name__ == "__main__":

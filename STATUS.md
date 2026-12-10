@@ -8,12 +8,12 @@ Every session reads this first (see AGENTS.md → Multi-session coordination) an
 - **Hypothesis 1 (current phase):** state-of-the-art graph generators (DeFoG, DiPhon) perform worse on **dense, low-rank-width** graphs (cograph **joins**) than on **sparse** graphs built from the same building blocks (cograph **unions**).
 - **Hypothesis 2 (later):** a model that generates a decomposition tree first, then the graph (TD-GEN-style), does better.
 - Open: is rank-width the right notion of "simple structure"? (confirm with PI)
-- Exp 1 = cographs dense vs sparse (DeFoG + DiPhon, 4 base datasets × 2). Exp 2 = pure unpaired datasets (`collab_pure` N≤200 + `qm9_pure`/`zinc_pure`/`proteins_pure` using Exp 1 node bounds, ≤10k graphs).
+- Exp 1 = cographs dense vs sparse (DeFoG + DiPhon, 4 base datasets × 2). Exp 2 = pure unpaired datasets (`collab_pure` N≤200, 5 disjoint COLLAB size bins `collab_n{32_38,39_46,47_57,58_82,83_197}_pure`, plus `qm9_pure`/`zinc_pure`/`proteins_pure` using Exp 1 node bounds, ≤10k graphs).
 
 ## 2. Next steps (in order)
 1. **Commit pending work** (uncommitted since 11-25, see §7), push, `git pull && git submodule update` on cluster **before** pending jobs start.
 2. **Check cluster jobs** (unverified since 11-25; alpha + romeo logins timed out on 12-09): DiPhon proteins_dense / collab_sparse / collab_dense resumes (2398589–91, likely need more 2-day rounds); evals 2398587 (DeFoG collab_dense), 2398588 (DiPhon QM9/ZINC dense).
-3. **Fair real-data floor:** per dataset, MMD of 40 (DeFoG) / 64 (DiPhon) random *train* graphs vs test set → report ratio = model MMD / floor. Sparse floor also serves dense `dejoin_*`. Needed to compare across datasets (raw MMDs are not comparable). **Script ready, not run:** `scripts/exp1_cograph/compute_floor.py` (5 seeds) → `plots/exp1_cograph/val_metrics/floor.csv`; `plot_val_metrics.py` draws floor band + summary bars as MMD/floor. COLLAB sparse data only on cluster.
+3. **Fair real-data floor:** per dataset, MMD of 40 (DeFoG) / 64 (DiPhon) random *train* graphs vs test set → report ratio = model MMD / floor. Sparse floor also serves dense `dejoin_*`. Needed to compare across datasets (raw MMDs are not comparable). **Script ready, not run:** `scripts/compute_floor.py` (cached stats + vectorized `gaussian_tv`, 5 seeds, supports Exp 1 & Exp 2 + `--out`) → `plots/exp1_cograph/val_metrics/floor*.csv`; `plot_val_metrics.py` reads `floor*.csv` and draws floor band + summary bars as MMD/floor. COLLAB sparse data only on cluster.
 4. Sync DiPhon dejoin evals + finished trainings → DiPhon parts plot (extend `scripts/exp1_cograph/plot_val_metrics.py --model diphon`, loader for `curve_eval/<run>/epoch<N>.json`).
 5. Final tests with more samples (Exp 2: DeFoG `test_only` ~200 samples; DiPhon `gen --num-samples`).
 6. Sanity-check PROTEINS dense `dejoin_orbit` ≈ 1.0 (look at de-joined generated graphs: parts too dense?).
