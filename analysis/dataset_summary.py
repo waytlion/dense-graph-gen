@@ -45,9 +45,9 @@ def summarize_floor(floor_glob: str, out_dir: str):
     summary.to_csv(os.path.join(out_dir, "floor_summary.csv"), index=False)
 
     print("\n=== Floor Summary (median [Q25, Q75] | mean +- std) ===")
-    for _, r in summary.iterrows():
-        print(f"  {r.dataset:<10} k={r.k:<2} {r.metric:<10} (n={r.n:2d}): "
-              f"med={r.median:.3e} [{r.q25:.3e}, {r.q75:.3e}] | mean={r.mean:.3e} +- {r.std:.3e}")
+    for r in summary.to_dict("records"):
+        print(f"  {r['dataset']:<10} k={r['k']:<2} {r['metric']:<10} (n={r['n']:2d}): "
+              f"med={r['median']:.3e} [{r['q25']:.3e}, {r['q75']:.3e}] | mean={r['mean']:.3e} +- {r['std']:.3e}")
 
     datasets = list(dict.fromkeys(df["dataset"]))
     ks = sorted(df["k"].unique())

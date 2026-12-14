@@ -1,4 +1,4 @@
-# Project Status: Handoff Notes (updated 2026-12-09)
+# Project Status: Handoff Notes (updated 2026-12-14)
 
 Every session reads this first (see AGENTS.md → Multi-session coordination) and updates it before ending.
 
@@ -11,24 +11,31 @@ Every session reads this first (see AGENTS.md → Multi-session coordination) an
 - Exp 1 = cographs dense vs sparse (DeFoG + DiPhon, 4 base datasets × 2). Exp 2 = pure unpaired datasets (`collab_pure` N≤200, 5 disjoint COLLAB size bins `collab_n{32_38,39_46,47_57,58_82,83_197}_pure`, plus `qm9_pure`/`zinc_pure`/`proteins_pure` using Exp 1 node bounds, ≤10k graphs).
 
 ## 2. Next steps (in order)
-1. **Commit pending work** (uncommitted since 11-25, see §7), push, `git pull && git submodule update` on cluster **before** pending jobs start.
-2. **Check cluster jobs** (unverified since 11-25; alpha + romeo logins timed out on 12-09): DiPhon proteins_dense / collab_sparse / collab_dense resumes (2398589–91, likely need more 2-day rounds); evals 2398587 (DeFoG collab_dense), 2398588 (DiPhon QM9/ZINC dense).
-3. **Fair real-data floor:** per dataset, MMD of 40 (DeFoG) / 64 (DiPhon) random *train* graphs vs test set → report ratio = model MMD / floor. Sparse floor also serves dense `dejoin_*`. Needed to compare across datasets (raw MMDs are not comparable). **Script ready, not run:** `scripts/compute_floor.py` (cached stats + vectorized `gaussian_tv`, 5 seeds, supports Exp 1 & Exp 2 + `--out`) → `plots/exp1_cograph/val_metrics/floor*.csv`; `plot_val_metrics.py` reads `floor*.csv` and draws floor band + summary bars as MMD/floor. COLLAB sparse data only on cluster.
-4. Sync DiPhon dejoin evals + finished trainings → DiPhon parts plot (extend `scripts/exp1_cograph/plot_val_metrics.py --model diphon`, loader for `curve_eval/<run>/epoch<N>.json`).
-5. Final tests with more samples (Exp 2: DeFoG `test_only` ~200 samples; DiPhon `gen --num-samples`).
-6. Sanity-check PROTEINS dense `dejoin_orbit` ≈ 1.0 (look at de-joined generated graphs: parts too dense?).
-7. `scripts/plot_generated_cographs.py`: use real `dejoin_partition` (own `partition_graph` differs on near-joins).
+1. **Commit latest local work** (`scripts/exp1_cograph/plot_val_metrics.py`, `analysis/dataset_summary.py`, `plots/exp1_cograph/val_metrics/floor.csv`, `plots/exp1_cograph/val_metrics/defog/`, `plots/analysis/`, `STATUS.md`) and push.
+2. **Check Leipzig `sc-hpc` jobs (`29024306`–`29024473`)** once Uni Leipzig VPN / SSH is reachable (Exp 2 pure + 5 COLLAB bins + paper sanity checks + Exp 2 floors); only re-submit failed/timed-out runs on Capella if needed.
+3. **Track Capella DiPhon Exp 1 resumes (`4657772`–`4657774`, running on `c38`):** once `proteins_dense`, `collab_sparse`, `collab_dense` finish (or hit 2-day timeout → resume), sync logs (`diphon_*.log` + `evalcurve_diphon_2398588_{0,1}.log`) and run `python scripts/exp1_cograph/plot_val_metrics.py --model diphon`.
+4. **Optional / later:** Final 200-sample test eval for Exp 2 `collab_pure`, sanity-check PROTEINS dense `dejoin_orbit`, and switch `scripts/plot_generated_cographs.py` to real `dejoin_partition`.
 
-## 3. Run states (last verified 2026-11-25)
+## 3. Run states (Dresden verified 2026-12-14; Leipzig submitted 2026-12-11)
 | Run | State | Next |
 |---|---|---|
 | DeFoG 8 cographs | ✅ trained (`defog_outputs/2026-10-26/`) | — |
-| DeFoG dense dejoin re-eval | ✅ QM9/ZINC/PROTEINS 10/10 (job 2397415); COLLAB 1/10 → **2398587** | check |
-| DiPhon QM9/ZINC dense+sparse, proteins_sparse | ✅ trained | dense: dejoin re-eval **2398588** |
-| DiPhon proteins_dense | 🏃 2397387 ep 130 @11-25 → resume 2398589 | ~3 more rounds |
-| DiPhon collab_sparse | 🏃 2397388 ep 302 @11-25 → resume 2398590 | ~1–2 more |
-| DiPhon collab_dense | 🏃 2397417 (120G, `SKIP_REF=1`) ep 95 @11-25 → resume 2398591 | ~3 more |
-| DeFoG / DiPhon collab_pure | ✅ 500 ep, val only (64 samples) | final test (§2.5) |
+| DeFoG dense dejoin re-eval | ✅ ALL 4 datasets 10/10 (`2397415` + `2398587_3`), synced + plotted (`MMD / floor`) | — |
+| DiPhon QM9/ZINC dense+sparse, proteins_sparse | ✅ trained + QM9/ZINC dense dejoin re-eval 10/10 (`2398588_0/1` logs have full `dejoin_*`; `load_diphon()` patched) | rsync `evalcurve_diphon_2398588_*.log` + plot |
+| DiPhon proteins_dense | 🏃 Capella `4657772` on `c38` (from **ep 299**) | ~1–2 rounds |
+| DiPhon collab_sparse | 🏃 Capella `4657773` on `c38` (from **ep 349**) | ~1–2 rounds |
+| DiPhon collab_dense | 🏃 Capella `4657774` on `c38` (from **ep 149**, `SKIP_REF=1`, 120G) | ~3–4 rounds |
+| DeFoG / DiPhon collab_pure | ✅ 500 ep, val only (64 samples) | optional final test (§2.4) |
+| Exp 1 50-seed floor (all 4 incl. COLLAB, `romeo`) | ✅ `9553631` done + synced → `plots/exp1_cograph/val_metrics/floor.csv` (`16/16` have `k=64 < k=40`; summary in `plots/analysis/`) | — |
+| **Leipzig `sc-hpc` (`gpu-a30`, 2026-12-11)** | | |
+| DeFoG `qm9_pure` / `zinc_pure` / `proteins_pure` | ⏳ submitted `29024306` / `29024307` / `29024308` | check logs + `timings.csv` |
+| DiPhon `qm9_pure` / `zinc_pure` / `proteins_pure` | ⏳ submitted `29024309` / `29024310` / `29024311` | check logs + `timings.csv` |
+| Paper sanity: DeFoG `tree` / DiPhon `sbm_2comms` | ⏳ submitted `29024358` / `29024359` | verify vs paper tables |
+| Exp 2 COLLAB bins prep (`cpu-zen3`) | ⏳ submitted `29024422` | feeds 10 bin jobs |
+| Exp 2 COLLAB bins DeFoG (`n32_38`..`n83_197`) | ⏳ `29024423, 29024425, 29024427, 29024429, 29024431` | chained `afterok:29024422` |
+| Exp 2 COLLAB bins DiPhon (`n32_38`..`n83_197`) | ⏳ `29024424, 29024426, 29024428, 29024430, 29024432` | chained `afterok:29024422` |
+| Exp 2 pure floors (`cpu-zen3`, 50 seeds) | ⏳ submitted `29024469` (`afterok:29024422`) | → `plots/exp2_pure/val_metrics/floor.csv` |
+| Exp 1 cograph floors (`cpu-zen3`, 50 seeds) | ⏳ `29024470` (QM9), `29024471` (ZINC), `29024472` (PROTEINS), `29024473` (COLLAB) | → `plots/exp1_cograph/val_metrics/floor_*.csv` |
 - DiPhon resumes: `sbatch --dependency=afterany:<job> scripts/run_diphon_cluster.sh <run>` (collab_dense: `SKIP_REF=1`, `--mem=120G`; export `WANDB__SERVICE_WAIT=300` before sbatch).
 
 ## 4. Key findings (2026-11-25; DeFoG, 40-sample val/eval, preliminary)

@@ -60,11 +60,21 @@ def load_defog(run: str):
 
 
 def load_diphon(run: str, log_dir: str):
-    """Parse the newest DiPhon log for `run` into a DataFrame (one row per validation).
+    """Parse DiPhon metrics for `run`: prefers evalcurve_diphon_*.log (dejoin re-evals),
+    falling back to the newest diphon_*.log training log."""
+    eval_rows = {}
+    for path in sorted(glob.glob(os.path.join(log_dir, "evalcurve_diphon_*.log"))):
+        cur_ep = None
+        with open(path, errors="replace") as f:
+            for line in f:
+                if m := re.match(r"===\s+(\S+)\s+epoch\s+(\d+)", line):
+                    cur_ep = int(m.group(2)) if m.group(1) == run else None
+                elif cur_ep is not None and line.startswith("Sampling statistics"):
+                    # Ref stats (if computed) precede gen stats, so last entry per epoch is gen
+                    eval_rows[cur_ep] = ast.literal_eval(line[len("Sampling statistics"):].strip())
+    if eval_rows:
+        return pd.DataFrame([{"epoch": ep, **s} for ep, s in sorted(eval_rows.items())])
 
-    The first evaluation precedes any 'Epoch N' progress line (Lightning sanity check)
-    and is labelled epoch 0.
-    """
     logs = []
     for path in glob.glob(os.path.join(log_dir, "diphon_*.log")):
         with open(path, errors="replace") as f:
