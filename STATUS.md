@@ -1,4 +1,4 @@
-# Project Status: Handoff Notes (updated 2026-12-14)
+# Project Status: Handoff Notes (updated 2026-12-16)
 
 Every session reads this first (see AGENTS.md → Multi-session coordination) and updates it before ending.
 
@@ -11,40 +11,48 @@ Every session reads this first (see AGENTS.md → Multi-session coordination) an
 - Exp 1 = cographs dense vs sparse (DeFoG + DiPhon, 4 base datasets × 2). Exp 2 = pure unpaired datasets (`collab_pure` N≤200, 5 disjoint COLLAB size bins `collab_n{32_38,39_46,47_57,58_82,83_197}_pure`, plus `qm9_pure`/`zinc_pure`/`proteins_pure` using Exp 1 node bounds, ≤10k graphs).
 
 ## 2. Next steps (in order)
-1. **Commit latest local work** (`scripts/exp1_cograph/plot_val_metrics.py`, `analysis/dataset_summary.py`, `plots/exp1_cograph/val_metrics/floor.csv`, `plots/exp1_cograph/val_metrics/defog/`, `plots/analysis/`, `STATUS.md`) and push.
-2. **Check Leipzig `sc-hpc` jobs (`29024306`–`29024473`)** once Uni Leipzig VPN / SSH is reachable (Exp 2 pure + 5 COLLAB bins + paper sanity checks + Exp 2 floors); only re-submit failed/timed-out runs on Capella if needed.
-3. **Track Capella DiPhon Exp 1 resumes (`4657772`–`4657774`, running on `c38`):** once `proteins_dense`, `collab_sparse`, `collab_dense` finish (or hit 2-day timeout → resume), sync logs (`diphon_*.log` + `evalcurve_diphon_2398588_{0,1}.log`) and run `python scripts/exp1_cograph/plot_val_metrics.py --model diphon`.
-4. **Optional / later:** Final 200-sample test eval for Exp 2 `collab_pure`, sanity-check PROTEINS dense `dejoin_orbit`, and switch `scripts/plot_generated_cographs.py` to real `dejoin_partition`.
+1. **Sync completed `floor_collab_pure` (`29123599`) + Exp 2 bin 5 (`29036015`, ep 398/500 ~01:30 AM):** rsync `plots/exp2_pure/val_metrics/floor.csv` and the 5 DiPhon COLLAB bin logs (`diphon_collab_n*_pure_290360*.log`) from `sc-hpc`, then run `python scripts/exp2_pure/plot_val_metrics.py` (writes both `defog_vs_diphon.png` and `collab_bins_defog_vs_diphon.png` with 50-seed `k=40/64` floors + grey full train-vs-test ref).
+2. **Collect overnight ablations on `sc-hpc`:**
+   - **Ablation 2 (`qm9_lr_steps`):** `29124840` (`lr=2e-4`, 2500 ep), `29124841` (`lr=2e-5`, 2500 ep) — compare all 4 cells `{2e-5, 2e-4} × {ep 499, ep 2499}` (`13.5k` vs `67.5k` steps).
+   - **Ablation 3 (`collab_bins_1000ep`):** `29124786`/`87` (DeFoG), `29124842`/`43` (DiPhon), `29124790` (`floor_k100`) on `collab_n32_38_pure` & `collab_n58_82_pure` (1000 ep, `k=100`, val every 200 ep).
+3. **Profile DiPhon speed (`analysis/profile_diphon.py`):** push/pull to `sc-hpc` and run on a GPU node (`--model qm9_pure` and `--model collab_n58_82_pure`, with/without `--tf32` / `--compile-perturb`) to measure exact ms/% per sub-phase before optimizing anything.
+4. **Track Capella Exp 1 DiPhon resumes (`4659231`–`4659233`, `PD Priority`) & sync Dresden dejoin logs:** `rsync -avz 'alpha:/data/horse/ws/tibo990i-defog_env/logs/evalcurve_diphon_2398588_*.log' logs/diphon/` (requires TU Dresden VPN / live `ssh alpha`), then `python scripts/exp1_cograph/plot_val_metrics.py --model diphon`.
+5. **Commit latest local work** (stage by name — never `git commit -a`; check both submodules; note `external/diphon/configs/config_sbm_2comms.py` has user `#!` comments) and push.
 
-## 3. Run states (Dresden verified 2026-12-14; Leipzig submitted 2026-12-11)
+## 3. Run states (verified 2026-12-16 18:15)
 | Run | State | Next |
 |---|---|---|
-| DeFoG 8 cographs | ✅ trained (`defog_outputs/2026-10-26/`) | — |
-| DeFoG dense dejoin re-eval | ✅ ALL 4 datasets 10/10 (`2397415` + `2398587_3`), synced + plotted (`MMD / floor`) | — |
-| DiPhon QM9/ZINC dense+sparse, proteins_sparse | ✅ trained + QM9/ZINC dense dejoin re-eval 10/10 (`2398588_0/1` logs have full `dejoin_*`; `load_diphon()` patched) | rsync `evalcurve_diphon_2398588_*.log` + plot |
-| DiPhon proteins_dense | 🏃 Capella `4657772` on `c38` (from **ep 299**) | ~1–2 rounds |
-| DiPhon collab_sparse | 🏃 Capella `4657773` on `c38` (from **ep 349**) | ~1–2 rounds |
-| DiPhon collab_dense | 🏃 Capella `4657774` on `c38` (from **ep 149**, `SKIP_REF=1`, 120G) | ~3–4 rounds |
-| DeFoG / DiPhon collab_pure | ✅ 500 ep, val only (64 samples) | optional final test (§2.4) |
-| Exp 1 50-seed floor (all 4 incl. COLLAB, `romeo`) | ✅ `9553631` done + synced → `plots/exp1_cograph/val_metrics/floor.csv` (`16/16` have `k=64 < k=40`; summary in `plots/analysis/`) | — |
-| **Leipzig `sc-hpc` (`gpu-a30`, 2026-12-11)** | | |
-| DeFoG `qm9_pure` / `zinc_pure` / `proteins_pure` | ⏳ submitted `29024306` / `29024307` / `29024308` | check logs + `timings.csv` |
-| DiPhon `qm9_pure` / `zinc_pure` / `proteins_pure` | ⏳ submitted `29024309` / `29024310` / `29024311` | check logs + `timings.csv` |
-| Paper sanity: DeFoG `tree` / DiPhon `sbm_2comms` | ⏳ submitted `29024358` / `29024359` | verify vs paper tables |
-| Exp 2 COLLAB bins prep (`cpu-zen3`) | ⏳ submitted `29024422` | feeds 10 bin jobs |
-| Exp 2 COLLAB bins DeFoG (`n32_38`..`n83_197`) | ⏳ `29024423, 29024425, 29024427, 29024429, 29024431` | chained `afterok:29024422` |
-| Exp 2 COLLAB bins DiPhon (`n32_38`..`n83_197`) | ⏳ `29024424, 29024426, 29024428, 29024430, 29024432` | chained `afterok:29024422` |
-| Exp 2 pure floors (`cpu-zen3`, 50 seeds) | ⏳ submitted `29024469` (`afterok:29024422`) | → `plots/exp2_pure/val_metrics/floor.csv` |
-| Exp 1 cograph floors (`cpu-zen3`, 50 seeds) | ⏳ `29024470` (QM9), `29024471` (ZINC), `29024472` (PROTEINS), `29024473` (COLLAB) | → `plots/exp1_cograph/val_metrics/floor_*.csv` |
-- DiPhon resumes: `sbatch --dependency=afterany:<job> scripts/run_diphon_cluster.sh <run>` (collab_dense: `SKIP_REF=1`, `--mem=120G`; export `WANDB__SERVICE_WAIT=300` before sbatch).
+| **TU Dresden (`alpha` / `capella` / `romeo`)** | | |
+| DeFoG 8 cographs + 4 dense dejoin re-evals | ✅ ALL DONE (`2397415` + `2398587_3`), synced + plotted (`MMD / floor`) | — |
+| Exp 1 50-seed floor (all 4 incl. COLLAB, `romeo`) | ✅ `9553631` done + synced → `plots/exp1_cograph/val_metrics/floor.csv` | — |
+| DiPhon QM9/ZINC dense+sparse, proteins_sparse | ✅ trained + QM9/ZINC dense dejoin re-eval 10/10 (`2398588_0/1`) | rsync `evalcurve_diphon_2398588_*.log` via `alpha` |
+| DiPhon `proteins_dense` / `collab_sparse` / `collab_dense` | ⏳ Capella `4659231` / `4659232` / `4659233` (`PD Priority`, `--exclude=c38`) | wait for Capella queue |
+| **Leipzig `sc-hpc` (`gpu-a30` / `gpu-l40s` / `cpu-zen3`)** | | |
+| Exp 2 DeFoG all 8 (`qm9`/`zinc`/`proteins` + 5 COLLAB bins) | ✅ ALL 8 DONE (`29036000..14`), synced to `external/DeFoG/outputs/2026-12-15/` | — |
+| Exp 2 DiPhon base 3 (`qm9`/`zinc`/`proteins`) | ✅ ALL 3 DONE (`29036001/03/05`), synced to `logs/diphon/` | — |
+| Exp 2 DiPhon COLLAB bins 1–4 (`n32_38`..`n58_82`) | ✅ 4/5 DONE (`29036007/09/11/13`) | rsync after bin 5 |
+| Exp 2 DiPhon COLLAB bin 5 (`n83_197`) | 🏃 `29036015` (ep 398/500 at 16:51, `32h26m` at 18:15, ETA ~01:30 AM) | rsync + plot Exp 2 bins |
+| Exp 2 50-seed floors (`floor_exp2` + `floor_collab_pure`) | ✅ `29036018` synced; ✅ `29123599` (`floor_collab_pure`) DONE on `sc-hpc` | rsync `floor.csv` + re-plot |
+| Paper sanity: DeFoG `tree` (50k ep) | ✅ `29037645` DONE (`19h33m`, peak **92.5% V.U.N.** ep 19,999) → `plots/sanity_checks/defog_tree.csv` | — |
+| Ablation 1 (`sbm2_sampler_grid`): `ours_ep1999` + official `checkpoint-sbm.ckpt` | ✅ ALL 21 evals DONE (`29121306..09`, `29121630..37`, `29123289/90`, `29124302..08`) → `plots/sanity_checks/diphon_sbm2_sampler_grid.csv` | — |
+| Ablation 2 (`qm9_lr_steps`): DiPhon `qm9_pure` 2500 ep, val/250 | 🏃 `29124840` (`lr=2e-4`), `29124841` (`lr=2e-5`) — running cleanly (`29124738/39` failed on OmegaConf struct) | sync logs + compare 4 cells |
+| Ablation 3 (`collab_bins_1000ep`): `n32_38` & `n58_82`, 1000 ep, `k=100`, val/200 | 🏃 `29124786`/`87` (DeFoG), `29124842`/`43` (DiPhon), ⏳ `29124790` (`floor_k100`) (`29124788/89` failed on OmegaConf) | sync + plot |
+- DiPhon resumes (Dresden): `sbatch --dependency=afterany:<job> scripts/run_diphon_cluster.sh <run>` (collab_dense: `SKIP_REF=1`, `--mem=120G`; export `WANDB__SERVICE_WAIT=300` before sbatch).
+- DiPhon inline CLI overrides (without editing `external/diphon`): always unwrap `OmegaConf.structured(MC())` via `cfg = OmegaConf.create(OmegaConf.to_container(OmegaConf.structured(MC()), resolve=True))` so `cfg.general.name = ...` is allowed (avoids `ConfigAttributeError: Key 'name' not in 'GeneralConfig'`).
 
-## 4. Key findings (2026-11-25; DeFoG, 40-sample val/eval, preliminary)
-- **COLLAB:** join validity 0–27.5% (0% at ep 499) vs union validity ~100%. Strongest H1 signal.
-- **QM9/ZINC/PROTEINS:** join validity ~98–100%, missing join edges ≈ 0, but parts much worse than sparse: parts degree MMD ~6–30× (PROTEINS 0.45 vs 0.014), orbit up to ~250× (ZINC). Clustering similar.
-- **Orbit MMD broken on COLLAB** (dense, sparse, collab_pure): constant ≈ 1/n_gen + 1/n_ref (0.02589 = 1/40 + 1/1250) → kernel (σ=30) saturates on huge orbit counts. Don't report orbit for COLLAB.
-- **Exp 2:** both models 30–90× above DiPhon's train-vs-test floor; DiPhon better on 4/5 metrics (val only).
-- Val vs test (DeFoG, Exp 1): validity within ~2 pp; MMD on 40 samples 1–4× higher than on 1250 (small-sample bias), ranking holds.
-- DiPhon (old metrics): union validity only 4.7–21.9% on QM9/ZINC vs 90–94% join validity.
+## 4. Key findings (updated 2026-12-16)
+- **Exp 1 (DeFoG, 50-seed `MMD / floor`):** Strong H1 signal — Sparse sits at `1–4×` floor while Dense hits `6–110×` floor on Degree, `>120×` on ZINC/PROTEINS Orbit, `~50×` on ZINC Clustering, and `0%` vs `100%` validity on COLLAB.
+- **Orbit MMD broken on COLLAB** (dense, sparse, collab_pure): collapses to constant `1/k + 1/n_test` (`0.02595 ± 7e-6` at `k=40`) due to RBF kernel saturation (`σ=30`). Don't report orbit for COLLAB.
+- **MMD floor insight (`floor_distribution.png`):** `k=40/64` floors are 10–30× higher than full train-vs-test (`k=3,772`) due to deterministic `~1/k` biased-MMD diagonal self-similarity, not variance.
+- **Paper sanity checks (code/eval verified — no implementation bug):**
+  - DeFoG `tree` hits **92.5% V.U.N.** (`average_ratio = 1.33`) at ep 19,999 out of the box (matches ICML 2025 Table 1 `96.5%` tuned; overfits past ep 35k).
+  - DiPhon official `checkpoint-sbm.ckpt` hits **81.25% `sbm_acc`** (`average_ratio = 5.68`) at `heun, eps_time=1e-4, eps_sde=1e-5` (vs. `64.1%` at repo default `eps_time=1e-3`).
+- **DiPhon methodological findings (`plots/sanity_checks/diphon_sbm2_sampler_grid.csv`, `config_overview.png`):**
+  1. **Repo/paper config mismatch:** Official `checkpoint-sbm.ckpt` was trained with **`lr = 2e-4`, `bs = 32`, `40,000` ep (`440k` steps)**, whereas committed `config_sbm_2comms.py` (which we copied into ALL Exp 1 & Exp 2 DiPhon configs!) is the **only** file in their repo with **`lr = 2e-5`** (`10×` smaller!), `bs = 64`, `10k` ep. All other 5 author configs use `lr = 2e-4`.
+  2. **Intrinsic reverse-SDE fragility (full 3×3 log-spaced Heun grid on BOTH checkpoints):** Even on the authors' 40k-ep `checkpoint-sbm.ckpt`, shifting `eps_sde` by 10× from `1e-5` to `1e-4` (their winning `pa` value!) or `1e-6` crashes `sbm_acc` from **81.2% → 6.2%–12.5%** (`average_ratio 5.3–5.7 → 25–41`; `ours_ep1999`: **45.3% → 0–10.9%**). Author SDE params jump 5–7 orders of magnitude across datasets and differ between train (`_train`) and inference (`SamplerConfig`/`SDEConfig`) within the same dataset.
+  3. **Inherent speed cost:** Forward Jacobi SDE has no tractable closed-form transition density (arXiv:2607.07232 Appendix E.1), forcing a 1,000-step Python loop per batch (`_perturb_data`, confirmed by `nvidia-smi dmon` alternating `sm=35%, mem=0%` with `sm=95%, mem=65%` on `29036015`) + 1,000-step Heun validation (`sm=90%`, 45–63% of walltime on big graphs) → **3–10× slower** than DeFoG on identical A30s (~5.3–7.2 days on L40S for 40k SBM epochs; paper omits wall-clock times, only lists 2× RTX 4090 + A100 80 GB).
+- **Exp 2 (base pure datasets, 500 ep):** DeFoG nails `qm9_pure`, `zinc_pure`, `proteins_pure` right at `1×` floor in 50–250 ep, struggles on full `collab_pure` (`N≤200`); DiPhon (`lr=2e-5`) descends slowly on QM9/ZINC, stays flat on `proteins_pure` (only `188` train graphs → `6k` steps!), and beats DeFoG on `collab_pure`.
+- **New analysis artifacts created 2026-12-16:** `plots/sanity_checks/{defog_tree.csv,diphon_sbm2.csv,diphon_sbm2_sampler_grid.csv,config_overview.png}`, `analysis/config_overview.py` (Panels A+B+C1/C2), `analysis/profile_diphon.py` (ready to run on `sc-hpc`), updated `scripts/exp2_pure/plot_val_metrics.py` (`4×5` base + `5×5` COLLAB bins, `"average_ratio"` fix for `zinc_pure`, both 50-seed `k=40/64` & full train-vs-test lines). Note: user does not want `plots/sanity_checks/README.md` (created then declined; remove if still present).
 
 ## 5. Decisions
 - **Dense graphs: only validity + `dejoin_*` metrics** (global MMDs dropped: dominated by join edges). Applied 12-09 in both repos (uncommitted, §7).
