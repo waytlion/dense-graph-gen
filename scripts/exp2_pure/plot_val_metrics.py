@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Exp 2 (pure datasets & COLLAB size bins): DeFoG vs DiPhon validation curves.
 Outputs: plots/exp2_pure/val_metrics/{defog_vs_diphon,collab_bins_defog_vs_diphon}.png"""
-import ast, glob, re
+import glob, os, sys
 import matplotlib.pyplot as plt, pandas as pd
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from utils import load_diphon
 
 BASE_DATASETS = [
     ("qm9_pure", "QM9 (N∈[6,9])"),
@@ -20,18 +22,6 @@ COLLAB_BINS = [
 LEGACY_DIPHON = {"collab_pure": ["logs/diphon/diphon_diphon_2392882.log", "logs/diphon/diphon_diphon_4591775.log"]}
 METRICS = ["degree", "clustering", "orbit", "spectre", "wavelet"]
 FLOOR_CSV = "plots/exp2_pure/val_metrics/floor.csv"
-
-def load_diphon(paths):
-    rows, ref = [], None
-    for i, p in enumerate(paths):
-        epoch = 0
-        for line in open(p, errors="replace"):
-            if m := re.findall(r"Epoch (\d+)", line): epoch = int(m[-1])
-            if not line.startswith("Sampling statistics"): continue
-            s = ast.literal_eval(line[len("Sampling statistics"):].strip())
-            if "average_ratio" not in s: ref = s  # ref lines: val, then test -> keep last
-            elif i == 0 or epoch > 0: rows.append({"epoch": epoch, **s})
-    return pd.DataFrame(rows).drop_duplicates("epoch", keep="last"), ref
 
 floor_df = pd.read_csv(FLOOR_CSV).groupby(["dataset", "k"])[METRICS[:-1]].mean() if glob.glob(FLOOR_CSV) else None
 

@@ -30,9 +30,10 @@ We study **graph generation** (learning a distribution p(G) over graphs from sam
 
 
 ## Environment
-- Windows host; all development runs inside **WSL2 (Ubuntu)**. The repo lives in the WSL file system (`~/projects/dense-graph-gen`), not under `/mnt/c`.
-- Conda (Miniforge), environment **`defog`**, created from `external/DeFoG/environment.yaml` (Python 3.9, PyTorch, PyTorch Geometric, graph-tool, RDKit). DeFoG is installed with `pip install -e .`.
-- ORCA (orbit counting for the Orbit MMD) is compiled in `external/DeFoG/src/analysis/orca/`.
+- **Windows only** (since 2026-12). Repo: `D:\Data\projects\2026\dense-graph-gen`, shell: PowerShell. The old WSL copy (`~/projects/dense-graph-gen`) still exists but is not used; only copy files from it when needed.
+- Local Python (`global-venv`) is for analysis/plotting only; no local `defog` env yet. Training and evaluation run only on the clusters, which have conda env **`defog`** (`external/DeFoG/environment.yaml`: PyTorch, PyG, graph-tool, RDKit; ORCA compiled in `external/DeFoG/src/analysis/orca/`).
+- Sync cluster results via `scp`/`ssh` from PowerShell into the matching local folders (`logs/`, `external/DeFoG/outputs/`).
+- Leipzig cluster: host alias `sc-hpc`, repo at `~/dense-graph-gen` (logs in `~/dense-graph-gen/logs/`).
 - DeFoG uses Hydra; entry point `external/DeFoG/src/main.py`. Run from `external/DeFoG/src`:
   - quick test: `python main.py +experiment=debug`
   - example dataset: `python main.py +experiment=tree dataset=tree`
@@ -80,6 +81,8 @@ We study **graph generation** (learning a distribution p(G) over graphs from sam
 - `scripts/` (shared): `compute_floor.py` (fast train-vs-test MMD floor for Exp 1 & Exp 2), `export_cographs_for_diphon.py` (`.pt` → `.pkl`), `run_diphon_cluster.sh` (DiPhon SLURM train), `eval_defog_checkpoints.sh` (DeFoG SLURM eval), `plot_base_graphs.py`, `plot_generated_cographs.py`, `plot_samples.py` (legacy).
 - `scripts/exp1_cograph/`: `eval_defog_curve.sh`, `eval_diphon_curve.sh`, `plot_val_metrics.py`.
 - `scripts/exp2_pure/`: `prepare_pure_datasets.py` (all 4 pure `.pt`/`.pkl` datasets), `plot_val_metrics.py`.
+- `scripts/utils.py`: shared helpers (`load_diphon`: DiPhon log parser → per-epoch val MMD df + ref).
+- `scripts/ablations/`: `qm9_lr_steps.py` (Ablation 2: DiPhon qm9_pure, lr 2e-5 vs 2e-4 × ep 499 vs 2499, MMD/floor table + curves).
 
 ## Multi-session coordination
 Several agent sessions may work on this repo in parallel and cannot see each other's conversations.
