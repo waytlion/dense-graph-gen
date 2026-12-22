@@ -82,7 +82,7 @@ We study **graph generation** (learning a distribution p(G) over graphs from sam
 - `scripts/exp1_cograph/`: `eval_defog_curve.sh`, `eval_diphon_curve.sh`, `plot_val_metrics.py`.
 - `scripts/exp2_pure/`: `prepare_pure_datasets.py` (all 4 pure `.pt`/`.pkl` datasets), `plot_val_metrics.py`.
 - `scripts/utils.py`: shared helpers (`load_diphon`: DiPhon log parser → per-epoch val MMD df + ref).
-- `scripts/ablations/`: `qm9_lr_steps.py` (Ablation 2: DiPhon qm9_pure, lr 2e-5 vs 2e-4 × ep 499 vs 2499, MMD/floor table + curves).
+- `scripts/ablations/` (outputs in `plots/ablations/abl<N>_<name>/`): `qm9_lr_steps.py` (abl1: DiPhon qm9_pure, lr 2e-5 vs 2e-4 × ep 499 vs 2499, MMD/floor table + curves), `collab_bins_1000ep.py` (abl2: DeFoG vs DiPhon on 2 COLLAB bins, 1000 ep, curves + MMD/floor tables), `eval_ckpts_k256.sh` (sc-hpc SLURM array: re-eval all abl1/abl2 ckpts + Exp 2 ep-499 ckpts with k=256).
 
 ## Multi-session coordination
 Several agent sessions may work on this repo in parallel and cannot see each other's conversations.
