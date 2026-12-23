@@ -45,6 +45,7 @@ def main():
     p.add_argument("--trace-steps", type=int, default=3, help="torch.profiler train steps (0 = skip)")
     p.add_argument("--sweep", type=str, default="1,2,4,8,16", help="Sampling batch sizes as multiples of train bs ('' = skip)")
     p.add_argument("--sweep-scales", type=int, default=50, help="Reverse-SDE steps per sweep point (also timed at half -> fixed vs per-step cost)")
+    p.add_argument("--no-plot", action="store_true", help="Sweep only: no-op the snapshot plotting inside PCSolver.solve (pure sampling cost)")
     p.add_argument("--train-bs-mult", type=int, default=1, help="Multiply cfg.data.batch_size (train bs lever)")
     p.add_argument("--no-active-check", action="store_true", help="Profile-only patch: drop redundant `if not active.any(): break` sync in _perturb_data")
     args = p.parse_args()
@@ -193,6 +194,10 @@ def main():
 
     if args.sweep and torch.cuda.is_available():  # sampling batch size sweep: s/graph (1000-step equiv) + peak mem
         from src.sample.sampler import Sampler
+        if args.no_plot:
+            import src.sample.solver as sol
+            sol.plot_graph_snapshots = sol.plot_heatmap_snapshots = lambda *a, **k: None
+            sol.save_figure = lambda *a, **k: None
         model = mod._get_eval_model().eval()
         S2, S1 = args.sweep_scales, args.sweep_scales // 2
         print(f"\n=== Sampling batch sweep (timed at {S1} & {S2} reverse steps -> per-step + fixed cost; "
