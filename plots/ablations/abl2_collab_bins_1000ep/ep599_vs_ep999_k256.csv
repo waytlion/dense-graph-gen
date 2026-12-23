@@ -1,0 +1,5 @@
+bin,model,degree_ep499,degree_ep599,degree_ep999,clustering_ep499,clustering_ep599,clustering_ep999,spectre_ep499,spectre_ep599,spectre_ep999
+collab_n32_38_pure,DeFoG,3.7,5.7,6.1,0.9,5.8,5.8,2.7,7.6,10.2
+collab_n32_38_pure,DiPhon,19.6,13.1,11.6,4.1,4.1,3.8,24.6,26.7,19.4
+collab_n58_82_pure,DeFoG,11.1,2.8,2.7,1.0,1.7,0.9,8.2,4.3,2.1
+collab_n58_82_pure,DiPhon,13.2,14.7,14.1,3.1,3.0,3.0,21.0,21.7,16.9
